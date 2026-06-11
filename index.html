@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>歴史定期考査 模擬シミュレーター</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary-color: #1e3a8a; --accent-color: #b91c1c; --success-color: #16a34a; }
+        body { font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; line-height: 1.6; color: #333; margin: 0; padding: 0; background-color: #f3f4f6; }
+        
+        /* 画面共通スタイル */
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; box-sizing: border-box; }
+        .page { display: none; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-top: 20px; }
+        .active-page { display: block; }
+        
+        h1, h2, h3 { color: #111; margin-top: 0; }
+        button { background-color: var(--primary-color); color: white; padding: 12px 24px; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: bold; transition: 0.2s; }
+        button:hover { opacity: 0.9; }
+        
+        /* 1. ホーム画面スタイル */
+        .home-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
+        .card { background: #fafafa; border: 1px solid #e5e7eb; padding: 20px; border-radius: 8px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        .btn-wrong { background-color: #ea580c; }
+        .history-list { list-style: none; padding: 0; margin: 0; }
+        .history-item { padding: 12px; border-bottom: 1px solid #e5e7eb; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .history-item:hover { background-color: #f3f4f6; }
+        .history-item:last-child { border-bottom: none; }
+        
+        /* 2. テスト表紙画面スタイル */
+        .test-cover { text-align: center; border: 2px solid #000; padding: 50px 30px; max-width: 700px; margin: 40px auto; background: #fff; font-family: "Yu Mincho", "MS Mincho", serif; }
+        .cover-title { font-size: 32px; font-weight: bold; margin-bottom: 50px; letter-spacing: 2px; }
+        .cover-meta { font-size: 18px; margin-bottom: 40px; border-bottom: 1px solid #000; padding-bottom: 10px; }
+        .cover-instructions { text-align: left; max-width: 500px; margin: 0 auto 50px auto; font-size: 15px; line-height: 1.8; }
+        
+        /* 3. 本番テスト画面スタイル（全画面） */
+        .full-test-mode { background: #fff; min-height: 100vh; padding: 40px 20px; box-sizing: border-box; }
+        .sticky-timer-bar { position: fixed; top: 0; left: 0; width: 100%; background: #fee2e2; border-bottom: 2px solid #f87171; text-align: center; padding: 10px 0; font-size: 22px; font-weight: bold; color: #991b1b; z-index: 1000; font-family: monospace; }
+        .test-paper { max-width: 850px; margin: 40px auto 0 auto; background: #fff; padding: 20px; }
+        .question-item { border-bottom: 1px dashed #ccc; padding: 25px 0; position: relative; }
+        .question-item:last-child { border-bottom: none; }
+        .point-tag { float: right; font-weight: bold; color: #555; background: #f3f4f6; padding: 2px 8px; border-radius: 4px; font-size: 13px; }
+        .btn-end-test { background-color: var(--accent-color); font-size: 18px; padding: 15px 40px; display: block; margin: 40px auto 0 auto; }
+        .img-container { text-align: center; margin: 15px 0; }
+        .img-container img { max-width: 100%; max-height: 220px; border: 1px solid #ddd; border-radius: 4px; }
+        
+        /* 4. 自己採点画面スタイル */
+        .scoring-item { background: #fafafa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 20px; margin-bottom: 15px; }
+        .ans-box { margin-top: 10px; padding: 12px; background: #f0fdf4; border-left: 4px solid var(--success-color); font-size: 14px; color: #166534; }
+        .scoring-buttons { margin-top: 15px; display: flex; gap: 15px; }
+        .btn-check { flex: 1; padding: 10px; font-size: 15px; background: #e5e7eb; color: #333; }
+        .btn-check.active-o { background: var(--success-color); color: white; }
+        .btn-check.active-x { background: var(--accent-color); color: white; }
+        .keyword-check { margin-top: 8px; font-size: 12px; color: #c2410c; background: #fff7ed; padding: 8px; border-radius: 4px; border: 1px solid #ffedd5; }
+        
+        /* 5. 結果・分析表示画面スタイル */
+        .chart-box { max-width: 300px; margin: 0 auto; position: relative; height: 300px; }
+        .result-header { text-align: center; padding: 20px; background: #e0f2fe; border-radius: 8px; margin-bottom: 30px; }
+        .score-big { font-size: 48px; font-weight: bold; color: var(--primary-color); }
+        
+        @media (max-width: 768px) { .home-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="pageHome" class="page active-page">
+        <h2>歴史考査学習システム ホーム</h2>
+        
+        <div class="card" style="margin-bottom: 20px;">
+            <h3>📈 これまでの実力推移（得点率 %）</h3>
+            <div style="position: relative; height: 200px;">
+                <canvas id="chartTimeline"></canvas>
+            </div>
+        </div>
+
+        <div class="home-grid">
+            <div class="card">
+                <h3>📝 模擬テストの作成</h3>
+                <div class="form-group">
+                    <label for="inputPages">出題教科書範囲（履歴メモ用）</label>
+                    <input type="text" id="inputPages" value="p.210～227、p.232～253">
+                </div>
+                <div class="form-group">
+                    <label for="inputMaxScore">テストの満点設定</label>
+                    <input type="number" id="inputMaxScore" value="100" min="10" max="200">
+                </div>
+                <button style="width: 100%; margin-bottom: 15px;" onclick="prepareTest('normal')">⏱ 模擬テストを作成</button>
+                <button class="btn-wrong" style="width: 100%;" onclick="prepareTest('wrong')">🔀 弱点克服テストを作成</button>
+            </div>
+
+            <div class="card">
+                <h3>💾 これまでのテスト履歴</h3>
+                <p style="font-size:12px; color:#666; margin-top:-10px;">タップするとその回の詳細な結果と分析グラフを再確認できます。</p>
+                <ul id="historyList" class="history-list">
+                    <li style="color: #999; font-size:13px; text-align:center; padding: 20px;">履歴がまだありません。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div id="pageCover" class="page">
+        <div class="test-cover">
+            <div class="cover-title">令和8年度 定期考査<br><span id="coverTestType">社会科歴史 模擬試験</span></div>
+            <div class="cover-meta">
+                範囲：<span id="coverPages">---</span> &nbsp;|&nbsp; 配点：<span id="coverMaxScore">100</span>点満点 &nbsp;|&nbsp; 時間：50分
+            </div>
+            <div class="cover-instructions">
+                <strong>【注意事項】</strong>
+                <ol>
+                    <li>「試験開始」ボタンを押すと即座にタイマーが作動し、全画面で問題が表示されます。</li>
+                    <li>問題数は、実際の定期考査に準拠した大問・配点構成に自動調整されています。</li>
+                    <li>試験終了ボタンを押すか、50分が経過すると自動的に試験が終了し、自己採点画面へ進みます。</li>
+                </ol>
+            </div>
+            <button style="font-size: 18px; padding: 15px 50px;" onclick="startTestActual()">✍ 試験開始</button>
+        </div>
+    </div>
+
+    <div id="pageTestArea" class="full-test-mode" style="display: none;">
+        <div class="sticky-timer-bar">⏱ 残り時間: <span id="timeLeft">50:00</span></div>
+        <div class="test-paper">
+            <h2 style="border-bottom: 2px solid #000; padding-bottom: 10px; text-align: center;">歴史定期考査 本試験</h2>
+            <div id="dynamicQuestions"></div>
+            <button class="btn-end-test" onclick="endTestManually()">🔚 解答終了（自己採点へ進む）</button>
+        </div>
+    </div>
+
+    <div id="pageScoring" class="page">
+        <h2>✍ 自己採点・解答照合</h2>
+        <p style="color:#666;">模範解答を確認し、あなたの解答が正解なら「◯」、不正解なら「×」を選択してください。</p>
+        <div id="scoringQuestions"></div>
+        <button style="background-color: var(--accent-color); width:100%; font-size:18px; padding:15px; margin-top:20px;" onclick="calculateAndShowResult()">📊 採点を完了して結果を分析する</button>
+    </div>
+
+    <div id="pageResult" class="page">
+        <div class="result-header">
+            <h3>定期考査 採点結果</h3>
+            <div class="score-big"><span id="finalScore">0</span> / <span id="resultMaxScore">100</span> 点</div>
+            <p id="resultMetaText" style="margin: 5px 0 0 0; color:#555;"></p>
+        </div>
+
+        <div class="home-grid">
+            <div class="card" style="text-align: center;">
+                <h3>📊 問題形式別の失点割合</h3>
+                <div class="chart-box"><canvas id="chartResultType"></canvas></div>
+            </div>
+            <div class="card" style="text-align: center;">
+                <h3>📊 範囲単元別の失点割合</h3>
+                <div class="chart-box"><canvas id="chartResultUnit"></canvas></div>
+            </div>
+        </div>
+        <button style="width: 100%; margin-top: 30px; background:#4b5563;" onclick="goBackHome()">🏠 ホーム画面に戻る</button>
+    </div>
+</div>
+
+<script>
+// --- 問題データベース（帝国書院ベース） ---
+const itemPool = {
+    short: [
+        { id: "s1", text: "1914年、サライボでオーストリア皇太子夫妻が暗殺された事件をきっかけに勃発した世界大戦は何か。", ans: "第1次世界大戦", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s2", text: "第1次世界大戦中、日本が中国におけるドイツの拠点を占領した山東半島の都市はどこか。", ans: "青島（チンタオ）", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s3", text: "1915年、日本が中華民国の袁世凱政府に対して突きつけた、権益拡大を狙った要求は何か。", ans: "二十一カ条の要求", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s4", text: "二十一カ条の要求に反発し、1919年5月4日に北京から始まった抗日・反帝国主義運動は何か。", ans: "五・四運動", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s5", text: "1917年、レーニンらの指導によりロシアで起きた、世界初の社会主義政府が樹立された出来事は何か。", ans: "ロシア革命", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s6", text: "ロシア革命への干渉を狙って日本や欧米が軍隊を派遣し、国内の米価急騰の引き金となった出来事は何か。", ans: "シベリア出兵", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s7", text: "シベリア出兵を見越した業者の買い占めに対し、富山県の海岸沿いから全国へ広がった民衆暴動は何か。", ans: "米騒動", p: 3, unit: "第1次世界大戦・革命", type: "一問一答" },
+        { id: "s8", text: "大戦景気によって急速に巨万の富を得て、資料のように100円札に火を灯した人々を何というか。", ans: "成金（なりきん）", p: 3, unit: "第1次世界大戦・革命", type: "一問一答", hasImg: "narikin" },
+        { id: "s9", text: "1918年、米騒動の直後に日本で最初の本格的な政党内閣を組織し、「平民宰相」と呼ばれた人物は誰か。", ans: "原敬（はらたかし）", p: 3, unit: "大正デモクラシー・文化", type: "一問一答" },
+        { id: "s10", text: "美濃部達吉が唱えた、天皇の主権も憲法に従うべきだとする大日本帝国憲法の解釈学説は何か。", ans: "天皇機関説", p: 3, unit: "大正デモクラシー・文化", type: "一問一答" },
+        { id: "s11", text: "1922年、被差別部落の解放を目指して結成され、日本初の基本的人権宣言を行った組織は何か。", ans: "全国水平社", p: 3, unit: "大正デモクラシー・文化", type: "一問一答" },
+        { id: "s12", text: "平塚らいてうや市川房枝らが結成し、女性の地位向上や新権利の獲得を求めて活動した組織は何か。", ans: "新婦人協会", p: 3, unit: "大正デモクラシー・文化", type: "一問一答" },
+        { id: "s13", text: "1929年、ニューヨークの株価大暴落をきっかけに、世界全土を襲った深刻な経済不況を何というか。", ans: "世界恐慌", p: 3, unit: "世界恐慌・ファシズム", type: "一問一答" },
+        { id: "s14", text: "アメリカのルーズベルト大統領が世界恐慌対策として行った、公共事業による失業者救済政策は何か。", ans: "ニューディール政策", p: 3, unit: "世界恐慌・ファシズム", type: "一問一答" },
+        { id: "s15", text: "イギリスやフランスが世界恐慌対策として、本国と植民地間の関税を下げて他国を締め出した排他的な経済圏を何というか。", ans: "ブロック経済", p: 3, unit: "世界恐慌・ファシズム", type: "一問一答" },
+        { id: "s16", text: "1931年、関東軍が南満州鉄道の線路を爆破した事件をきっかけに開始した、中国東北部への軍事侵略は何か。", ans: "満州事変", p: 3, unit: "世界恐慌・ファシズム", type: "一問一答" },
+        { id: "s17", text: "1932年、満州進出に慎重だった犬養毅首相が、海軍の青年將校らによって暗殺された事件は何か。", ans: "五・一五事件", p: 3, unit: "世界恐慌・ファシズム", type: "一問一答" },
+        { id: "s18", text: "1937年、北京郊外の盧溝橋での衝突を契機に始まった、日本と中国の全面的な戦争は何か。", ans: "日中戦争", p: 3, unit: "日中戦争・太平洋戦争", type: "一問一答" },
+        { id: "s19", text: "1941年12月、日本軍がハワイの真珠湾を奇襲したことで勃発した大戦は何か。", ans: "太平洋戦争", p: 3, unit: "日中戦争・太平洋戦争", type: "一問一答" },
+        { id: "s20", text: "戦時中、日本政府が朝鮮や台湾の人々に対し、日本風の氏名への変更を強制した同化政策は何か。", ans: "創氏改名", p: 3, unit: "日中戦争・太平洋戦争", type: "一問一答" }
+    ],
+    desc: [
+        { id: "d1", text: "【資料風刺画】大戦景気において、この成金と呼ばれる人物が100円札に火をつけている行動の背景について、当時の日本の経済景気がどのように変化したかを含めて記述しなさい。", ans: "第1次世界大戦の勃発でヨーロッパ向け等の輸出が急増する「大戦景気」を迎え、日本経済が空前の好景気になったことで、急激に巨万の富を得た成金が登場したため。", p: 8, unit: "第1次世界大戦・革命", type: "記述問題", hasImg: "narikin", keywords: ["第1次世界大戦", "大戦景気", "輸出", "好景気"] },
+        { id: "d2", text: "1925年に日本で「普通選挙法」が制定され、納税制限が撤廃されましたが、この時点でも依然として排除されていた対象と条件について、「年齢」「性別」の語句を用いて説明しなさい。", ans: "選挙権は満25歳以上の全ての「男子」のみに与えられており、「女性」には一律で参政権が認められていないという制限が残されていた点。", p: 8, unit: "大正デモクラシー・文化", type: "記述問題", keywords: ["満25歳以上", "男子", "女性", "参政権"] },
+        { id: "d3", text: "1938年に制定された「国家総動員法」の内容について、「議会」「物資」という言葉を必ず盛り込んで説明しなさい。", ans: "戦争の長期化に対応するため、帝国議会の承認を経ずに、国家のすべての国民の労働力や、資金・物資などの全資源を戦争に最優先で動員できるようにした法律。", p: 8, unit: "日中戦争・太平洋戦争", type: "記述問題", keywords: ["帝国議会", "労働力", "物資", "動員"] }
+    ],
+    essay: [
+        { id: "e1", text: "世界恐慌後にドイツにおいてヒトラー率いるナチスの独裁政治が進んだ歴史的背景と、その後の国際連盟に対するドイツの動きについて、「ナチス」「国際連盟」の語句を使って100字以内で論述しなさい。", ans: "恐慌による深刻な不況への国民の不満を背景にナチスが政権を獲得した。その後、軍備拡張を批判されたドイツは国際連盟を脱退し、周辺への侵略を強めて第2次世界大戦の要因となった。", p: 16, unit: "世界恐慌・ファシズム", type: "論述問題", keywords: ["ナチス", "不満", "国際連盟", "脱退"] },
+        { id: "e2", text: "第1次世界大戦後のアジア地域（中国・朝鮮）で起きた民族独立・反帝国主義運動の共通する発生要因について、大戦中の日本の動き（二十一カ条の要求など）に触れつつ論述しなさい。", ans: "大戦中に日本が中国へ突きつけた二十一カ条の要求に見られる強引な大陸進出や、植民地支配による民族自決の抑圧への怒りが契機となり、中国での五・四運動や朝鮮での三・一独立運動という抗日運動へ発展した。", p: 16, unit: "第1次世界大戦・革命", type: "論述問題", keywords: ["二十一カ条の要求", "植民地支配", "五・四運動", "三・一独立運動"] }
+    ]
+};
+
+const imgAssets = {
+    narikin: `<div class="img-container"><img src="https://upload.wikimedia.org/wikipedia/commons/e/e6/Narikin_by_Kunibo_Wada.jpg" alt="成金"><br><small>【資料：大戦景気の成金】</small></div>`
+};
+
+// --- アプリケーションの状態管理 ---
+let currentQuestions = [];
+let userScores = {};
+let timerInterval = null;
+let currentTestType = 'normal'; 
+let targetMaxScore = 100; // ユーザー指定の満点
+let chartTimelineInstance = null;
+let chartTypeInstance = null;
+let chartUnitInstance = null;
+
+// --- 画面遷移関数 ---
+function showPage(pageId) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+    document.getElementById('pageTestArea').style.display = 'none';
+    
+    if (pageId === 'pageTestArea') {
+        document.getElementById('pageTestArea').style.display = 'block';
+    } else {
+        const target = document.getElementById(pageId);
+        if(target) target.classList.add('active-page');
+    }
+}
+
+// --- 模擬テストの作成・準備 ---
+function prepareTest(type) {
+    currentTestType = type;
+    const pagesText = document.getElementById('inputPages').value;
+    
+    // 満点設定を読み込み
+    let maxInput = parseInt(document.getElementById('inputMaxScore').value);
+    if (isNaN(maxInput) || maxInput < 10) {
+        alert("満点は10点以上で設定してください。");
+        return;
+    }
+    targetMaxScore = maxInput;
+    
+    document.getElementById('coverPages').innerText = pagesText;
+    document.getElementById('coverMaxScore').innerText = targetMaxScore;
+    document.getElementById('resultMaxScore').innerText = targetMaxScore;
+    
+    const shuffle = arr => arr.sort(() => Math.random() - 0.5);
+
+    if (type === 'normal') {
+        document.getElementById('coverTestType').innerText = "社会科歴史 定期考査模擬試験";
+        
+        // 実際のテストに即した大問バランス（比率）を保ったまま100点分をベースにサンプリング
+        let shorts = shuffle([...itemPool.short]).slice(0, 16); // 元の配点：3点×16 = 48点
+        let descs = shuffle([...itemPool.desc]).slice(0, 2);    // 元の配点：8点×2 = 16点
+        let essays = shuffle([...itemPool.essay]).slice(0, 1);  // 元の配点：16点×1 = 16点
+        
+        let tempQuestions = [...shorts, ...descs, ...essays];
+        let baseTotal = tempQuestions.reduce((sum, q) => sum + q.p, 0); // 約80点
+        
+        // 指定されたカスタム満点に配点を自動傾斜配分
+        currentQuestions = tempQuestions.map(q => {
+            let cloned = { ...q };
+            cloned.p = Math.round((q.p / baseTotal) * targetMaxScore);
+            if (cloned.p < 1) cloned.p = 1; // 最低1点
+            return cloned;
+        });
+        
+    } else {
+        // 弱点克服テスト
+        document.getElementById('coverTestType').innerText = "社会科歴史 弱点克服特別試験";
+        let wrongIds = JSON.parse(localStorage.getItem('wrong_question_ids') || '[]');
+        
+        if (wrongIds.length === 0) {
+            alert("まだ間違えた問題の履歴がありません！まずは通常の模擬テストを受けてください。");
+            return;
+        }
+        
+        let allPool = [...itemPool.short, ...itemPool.desc, ...itemPool.essay];
+        let wrongQuestions = allPool.filter(q => wrongIds.includes(q.id));
+        
+        if(wrongQuestions.length < 5) {
+            let wrongUnits = wrongQuestions.map(q => q.unit);
+            let backup = allPool.filter(q => wrongUnits.includes(q.unit) && !wrongQuestions.includes(q));
+            wrongQuestions = [...wrongQuestions, ...shuffle(backup).slice(0, 5)];
+        }
+        
+        let tempQuestions = shuffle(wrongQuestions).slice(0, 10);
+        let baseTotal = tempQuestions.reduce((sum, q) => sum + q.p, 0);
+        
+        // 指定されたカスタム満点に配点を自動傾斜配分
+        currentQuestions = tempQuestions.map(q => {
+            let cloned = { ...q };
+            cloned.p = Math.round((q.p / baseTotal) * targetMaxScore);
+            if (cloned.p < 1) cloned.p = 1;
+            return cloned;
+        });
+    }
+
+    // 四捨五入による端数調整（トータルがぴったり満点になるように最後の問題で微調整）
+    let currentTotal = currentQuestions.reduce((sum, q) => sum + q.p, 0);
+    if(currentTotal !== targetMaxScore) {
+        currentQuestions[currentQuestions.length - 1].p += (targetMaxScore - currentTotal);
+    }
+
+    showPage('pageCover');
+}
+
+// --- 全画面テストの開始 ---
+function startTestActual() {
+    showPage('pageTestArea');
+    window.scrollTo(0,0);
+    
+    const container = document.getElementById('dynamicQuestions');
+    let html = "";
+    currentQuestions.forEach((q, index) => {
+        let imgHtml = q.hasImg ? imgAssets[q.hasImg] : "";
+        html += `
+            <div class="question-item">
+                <span class="point-tag">${q.type} / ${q.p}点</span>
+                <div><strong>問 ${index + 1}.</strong> ${q.text}</div>
+                ${imgHtml}
+                <div style="margin-top:10px; color:#aaa; font-size:13px;">※解答は各自のノートに記述してください。</div>
+            </div>
+        `;
+    });
+    container.innerHTML = html;
+
+    // 常に50分（3000秒）タイマースタート
+    let timeRemaining = 3000; 
+    clearInterval(timerInterval);
+    
+    const updateTimerDisplay = () => {
+        let mins = Math.floor(timeRemaining / 60);
+        let secs = timeRemaining % 60;
+        document.getElementById('timeLeft').innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    };
+    
+    updateTimerDisplay();
+    timerInterval = setInterval(() => {
+        timeRemaining--;
+        updateTimerDisplay();
+        if(timeRemaining <= 0) {
+            clearInterval(timerInterval);
+            alert("⏰ 時間終了です！自己採点画面に移ります。");
+            goToScoring();
+        }
+    }, 1000);
+}
+
+function endTestManually() {
+    if(confirm("試験を終了して自己採点に進みますか？")) {
+        clearInterval(timerInterval);
+        goToScoring();
+    }
+}
+
+// --- 自己採点画面の構築 ---
+function goToScoring() {
+    showPage('pageScoring');
+    window.scrollTo(0,0);
+    
+    const container = document.getElementById('scoringQuestions');
+    let html = "";
+    
+    userScores = {};
+    currentQuestions.forEach((q, index) => {
+        userScores[q.id] = { passed: false, p: q.p, unit: q.unit, type: q.type };
+        
+        let keywordHtml = "";
+        if (q.keywords) {
+            keywordHtml += `<div class="keyword-check"><strong>採点用必須キーワード（これが含まれているかチェック）：</strong><br>`;
+            q.keywords.forEach(k => {
+                keywordHtml += `<label style="user-select: none; margin-right:10px;"><input type="checkbox"> ${k}</label>`;
+            });
+            keywordHtml += `</div>`;
+        }
+
+        html += `
+            <div class="scoring-item">
+                <div><strong>問 ${index + 1}.</strong> ${q.text}</div>
+                <div class="ans-box"><strong>【模範解答】</strong><br>${q.ans} ${keywordHtml}</div>
+                <div class="scoring-buttons">
+                    <button type="button" class="btn-check" id="btn_o_${q.id}" onclick="setQuestionMark('${q.id}', true)">◯ 正解</button>
+                    <button type="button" class="btn-check" id="btn_x_${q.id}" onclick="setQuestionMark('${q.id}', false)">× 不正解</button>
+                </div>
+            </div>
+        `;
+    });
+    container.innerHTML = html;
+}
+
+function setQuestionMark(id, isCorrect) {
+    userScores[id].passed = isCorrect;
+    document.getElementById(`btn_o_${id}`).className = isCorrect ? "btn-score btn-check active-o" : "btn-check";
+    document.getElementById(`btn_x_${id}`).className = !isCorrect ? "btn-score btn-check active-x" : "btn-check";
+}
+
+// --- 点数計算と「円グラフ」による弱点分析 ---
+function calculateAndShowResult() {
+    let finalScore = 0;
+    let wrongByType = { "一問一答": 0, "記述問題": 0, "論述問題": 0 };
+    let wrongByUnit = { "第1次世界大戦・革命": 0, "大正デモクラシー・文化": 0, "世界恐慌・ファシズム": 0, "日中戦争・太平洋戦争": 0 };
+    
+    let wrongIds = JSON.parse(localStorage.getItem('wrong_question_ids') || '[]');
+
+    Object.keys(userScores).forEach(id => {
+        const item = userScores[id];
+        if (item.passed) {
+            finalScore += item.p;
+        } else {
+            wrongByType[item.type] += item.p;
+            wrongByUnit[item.unit] += item.p;
+            if(!wrongIds.includes(id)) wrongIds.push(id); 
+        }
+    });
+
+    document.getElementById('finalScore').innerText = finalScore;
+    const pagesText = document.getElementById('inputPages').value;
+    document.getElementById('resultMetaText').innerText = `実施範囲: ${pagesText}`;
+
+    // 履歴を保存
+    let history = JSON.parse(localStorage.getItem('history_tests_v3') || '[]');
+    const dateStr = new Date().toLocaleDateString('ja-JP', { month: '2-digit', day: '2-digit', hour: '2-digit', minute:'2-digit' });
+    const testName = `${dateStr} [${currentTestType === 'normal' ? '模擬' : '弱点'}] 範囲: ${pagesText}`;
+    
+    history.unshift({ name: testName, score: finalScore, maxScore: targetMaxScore, wrongByType, wrongByUnit, date: dateStr });
+    localStorage.setItem('history_tests_v3', JSON.stringify(history));
+    localStorage.setItem('wrong_question_ids', JSON.stringify(wrongIds));
+
+    showPage('pageResult');
+    renderResultCharts(wrongByType, wrongByUnit);
+    loadHomeData(); 
+}
+
+// --- 円グラフの描画処理 ---
+function renderResultCharts(typeData, unitData) {
+    const ctxType = document.getElementById('chartResultType').getContext('2d');
+    if(chartTypeInstance) chartTypeInstance.destroy();
+    
+    const typeValues = Object.values(typeData);
+    const isTypePerfect = typeValues.every(v => v === 0);
+
+    chartTypeInstance = new Chart(ctxType, {
+        type: 'pie',
+        data: {
+            labels: isTypePerfect ? ['失点なし'] : Object.keys(typeData),
+            datasets: [{
+                data: isTypePerfect ? [1] : typeValues,
+                backgroundColor: isTypePerfect ? ['#10b981'] : ['#fca5a5', '#ef4444', '#b91c1c']
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    const ctxUnit = document.getElementById('chartResultUnit').getContext('2d');
+    if(chartUnitInstance) chartUnitInstance.destroy();
+    
+    const unitValues = Object.values(unitData);
+    const isUnitPerfect = unitValues.every(v => v === 0);
+
+    chartUnitInstance = new Chart(ctxUnit, {
+        type: 'pie',
+        data: {
+            labels: isUnitPerfect ? ['失点なし'] : Object.keys(unitData),
+            datasets: [{
+                data: isUnitPerfect ? [1] : unitValues,
+                backgroundColor: isUnitPerfect ? ['#10b981'] : ['#fdba74', '#fb923c', '#f97316', '#ea580c']
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+// --- ホーム画面のデータ（履歴・時系列推移）ロード ---
+function loadHomeData() {
+    let history = JSON.parse(localStorage.getItem('history_tests_v3') || '[]');
+    const listContainer = document.getElementById('historyList');
+    
+    if (history.length === 0) {
+        listContainer.innerHTML = '<li style="color: #999; font-size:13px; text-align:center; padding: 20px;">履歴がまだありません。</li>';
+        return;
+    }
+    
+    // 履歴リスト（カスタム満点に対応した表記に変更）
+    listContainer.innerHTML = history.map((h, index) => `
+        <li class="history-item" onclick="viewPastResult(${index})">
+            <span>📄 ${h.name}</span>
+            <strong>${h.score} / ${h.maxScore}点</strong>
+        </li>
+    `).join('');
+
+    // 時系列折れ線グラフ：満点がバラバラでも比較できるよう「得点率（%）」をプロット
+    let timelineData = [...history].reverse();
+    const ctxTimeline = document.getElementById('chartTimeline').getContext('2d');
+    if(chartTimelineInstance) chartTimelineInstance.destroy();
+    
+    chartTimelineInstance = new Chart(ctxTimeline, {
+        type: 'line',
+        data: {
+            labels: timelineData.map(h => h.date.split(" ")[0]),
+            datasets: [{
+                label: '得点率の推移（%）',
+                data: timelineData.map(h => Math.round((h.score / h.maxScore) * 100)),
+                borderColor: '#1e3a8a',
+                backgroundColor: 'rgba(30, 58, 138, 0.1)',
+                tension: 0.1,
+                fill: true
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
+    });
+}
+
+function viewPastResult(index) {
+    let history = JSON.parse(localStorage.getItem('history_tests_v3') || '[]');
+    let target = history[index];
+    if(!target) return;
+    
+    showPage('pageResult');
+    document.getElementById('finalScore').innerText = target.score;
+    document.getElementById('resultMaxScore').innerText = target.maxScore;
+    document.getElementById('resultMetaText').innerText = `過去の記録: ${target.name}`;
+    renderResultCharts(target.wrongByType, target.wrongByUnit);
+}
+
+function goBackHome() {
+    showPage('pageHome');
+}
+
+window.onload = function() {
+    loadHomeData();
+};
+</script>
+</body>
+</html>
